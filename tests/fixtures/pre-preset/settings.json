@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "key": "telegramLens",
+      "label": "Преломление по модели Telegram",
+      "type": "boolean",
+      "default": true,
+      "description": "Выключи для сравнения со старой линзой. Требуется сборка hyprglass-telegram.",
+      "restartRequired": false
+    },
+    {
+      "key": "panelOpacity",
+      "label": "Непрозрачность основной панели",
+      "type": "number",
+      "default": 0.48,
+      "minimum": 0.12,
+      "maximum": 0.85,
+      "description": "Тёмная подложка основной панели. Меньше — прозрачнее.",
+      "restartRequired": false
+    },
+    {
+      "key": "popupOpacity",
+      "label": "Непрозрачность всплывающих меню",
+      "type": "number",
+      "default": 0.48,
+      "minimum": 0.12,
+      "maximum": 0.85,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "barOpacity",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.44,
+      "minimum": 0.12,
+      "maximum": 0.85,
+      "label": "Непрозрачность кнопок бара",
+      "description": ""
+    },
+    {
+      "key": "cardOpacity",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.12,
+      "minimum": 0.0,
+      "maximum": 0.55,
+      "label": "Затемнение внутренних карточек",
+      "description": ""
+    },
+    {
+      "key": "controlOpacity",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.22,
+      "minimum": 0.12,
+      "maximum": 0.7,
+      "label": "Непрозрачность кнопок",
+      "description": ""
+    },
+    {
+      "key": "materialLuma",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.14,
+      "minimum": 0.02,
+      "maximum": 0.25,
+      "label": "Светлота стекла",
+      "description": "Светлота нейтральной подложки; оттенок берётся из текущей темы."
+    },
+    {
+      "key": "adaptiveDim",
+      "label": "Приглушение яркого фона",
+      "type": "number",
+      "default": 0.22,
+      "minimum": 0,
+      "maximum": 0.6,
+      "description": "В тёмной теме слегка затемняет яркие участки за стеклом для читаемости текста. Тёмный фон не затемняет.",
+      "restartRequired": false
+    },
+    {
+      "key": "rimStrength",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.28,
+      "minimum": 0.0,
+      "maximum": 0.5,
+      "label": "Тонкий блик на элементах",
+      "description": "Направленный блик: ярче со стороны света, слабее с противоположной. Внутренние карточки получают более мягкую кромку."
+    },
+    {
+      "key": "rimWidth",
+      "label": "Толщина тонкого блика, логические пиксели",
+      "type": "number",
+      "default": 1.0,
+      "minimum": 0.4,
+      "maximum": 2.5,
+      "description": "Ширина блика на материале, отдельно от ширины преломления фона.",
+      "restartRequired": false
+    },
+    {
+      "key": "lightAngle",
+      "label": "Направление света, градусы",
+      "type": "number",
+      "default": 30,
+      "minimum": 0,
+      "maximum": 360,
+      "description": "0 — сверху, 90 — слева, 180 — снизу.",
+      "restartRequired": false
+    },
+    {
+      "key": "accentStrength",
+      "type": "number",
+      "restartRequired": false,
+      "default": 0.16,
+      "minimum": 0.0,
+      "maximum": 0.4,
+      "label": "Оттенок выбранных элементов",
+      "description": ""
+    },
+    {
+      "key": "shadowOpacity",
+      "label": "Непрозрачность тени",
+      "type": "number",
+      "default": 0.045,
+      "minimum": 0.0,
+      "maximum": 0.09,
+      "description": "Тень остаётся ниже порога маски HyprGlass.",
+      "restartRequired": false
+    },
+    {
+      "key": "blurStrength",
+      "label": "Сила размытия",
+      "type": "number",
+      "default": 1.25,
+      "minimum": 0.0,
+      "maximum": 3.0,
+      "description": "Сильное размытие скрывает мелкие детали преломления.",
+      "restartRequired": false
+    },
+    {
+      "key": "blurIterations",
+      "label": "Проходы размытия",
+      "type": "integer",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 5,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "edgeHeight",
+      "label": "Высота линзы старого режима",
+      "type": "number",
+      "default": 22,
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Действует, только когда режим Telegram выключен.",
+      "restartRequired": false
+    },
+    {
+      "key": "edgeWidth",
+      "label": "Ширина края, логические пиксели",
+      "type": "number",
+      "default": 10,
+      "minimum": 2,
+      "maximum": 32,
+      "description": "Зона настоящего преломления у внешнего края поверхности. Центр остаётся плоским.",
+      "restartRequired": false
+    },
+    {
+      "key": "refraction",
+      "label": "Сила преломления",
+      "type": "number",
+      "default": 0.75,
+      "minimum": 0.0,
+      "maximum": 1.5,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "reflection",
+      "label": "Отражение на кромке",
+      "type": "number",
+      "default": 0,
+      "minimum": 0.0,
+      "maximum": 0.5,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "edgeGlow",
+      "label": "Свечение кромки",
+      "type": "number",
+      "default": 0.02,
+      "minimum": 0.0,
+      "maximum": 0.7,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "highlight",
+      "label": "Сила блика",
+      "type": "number",
+      "default": 0.06,
+      "minimum": 0.0,
+      "maximum": 0.8,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "dispersion",
+      "label": "Цветное расщепление края",
+      "type": "number",
+      "default": 0,
+      "minimum": 0.0,
+      "maximum": 0.12,
+      "description": "",
+      "restartRequired": false
+    },
+    {
+      "key": "resampleFps",
+      "label": "Обновление фона стекла, кадров/с",
+      "type": "integer",
+      "default": 60,
+      "minimum": 15,
+      "maximum": 180,
+      "description": "Лимит пересчёта фона при изменениях; не задаёт частоту монитора или анимаций.",
+      "restartRequired": false
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+name: Installer checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check shell syntax
+        run: bash -n install.sh
+      - name: Fresh installation and rollback
+        run: python3 -m unittest discover -s tests -p test_fresh_install.py -v
+      - name: Upgrade and rollback
+        run: python3 -m unittest discover -s tests -p test_upgrade.py -v
+      - name: Build release archive
+        run: python3 scripts/package.py

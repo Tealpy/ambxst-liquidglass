@@ -1,0 +1,564 @@
+diff --git a/modules/components/BarPopup.qml b/modules/components/BarPopup.qml
+index ce69a59..dc85278 100644
+--- a/modules/components/BarPopup.qml
++++ b/modules/components/BarPopup.qml
+@@ -8,6 +8,7 @@ import qs.modules.services
+ import qs.modules.theme
+ import qs.modules.components
+ import qs.config
++import qs.modules.liquidglass
+ 
+ // BarPopup: A popup component that anchors to bar elements
+ // Inspired by end-4/dots-hyprland BarPopup implementation
+@@ -179,6 +180,8 @@ PopupWindow {
+             id: background
+             anchors.fill: parent
+             variant: root.variant
++            backgroundOpacity: LiquidGlass.popupOpacity
++            shadowOpacityOverride: LiquidGlass.shadowOpacity
+             enableShadow: true
+             radius: Styling.radius(8)
+ 
+diff --git a/modules/components/SegmentedSwitch.qml b/modules/components/SegmentedSwitch.qml
+index 8c1e31b..1a0c7df 100644
+--- a/modules/components/SegmentedSwitch.qml
++++ b/modules/components/SegmentedSwitch.qml
+@@ -5,12 +5,13 @@ import QtQuick.Layouts
+ import QtQuick.Controls
+ import qs.modules.theme
+ import qs.config
++import qs.modules.liquidglass
+ 
+ // A segmented switch with sliding highlight, similar to iOS segmented control
+ StyledRect {
+     id: root
+     variant: "common"
+-    radius: Styling.radius(-4)
++    radius: LiquidGlass.active ? (Config.roundness > 0 ? Math.min(width, height) / 2 : 0) : Styling.radius(-4)
+ 
+     // Model: array of { icon: "...", tooltip: "..." } or just strings for text labels
+     property var options: []
+@@ -31,9 +32,9 @@ StyledRect {
+         // Sliding highlight
+         StyledRect {
+             id: highlight
+-            variant: "focus"
++            variant: LiquidGlass.active ? "primary" : "focus"
+             z: 0
+-            radius: Styling.radius(-6)
++            radius: LiquidGlass.active ? (Config.roundness > 0 ? Math.min(width, height) / 2 : 0) : Styling.radius(-6)
+ 
+             property Item activeItem: repeater.itemAt(root.currentIndex)
+             width: activeItem ? activeItem.width : root.buttonSize
+@@ -107,7 +108,7 @@ StyledRect {
+                         Text {
+                             visible: typeof optionButton.modelData === "object" && !!optionButton.modelData.icon && !optionButton.modelData.image
+                             text: visible ? optionButton.modelData.icon : ""
+-                            color: root.currentIndex === optionButton.index ? Styling.srItem("overprimary") : Colors.overBackground
++                            color: root.currentIndex === optionButton.index ? Styling.srItem(LiquidGlass.active ? "primary" : "overprimary") : Colors.overBackground
+                             font.family: Icons.font
+                             font.pixelSize: 14
+                             horizontalAlignment: Text.AlignHCenter
+@@ -126,7 +127,7 @@ StyledRect {
+                         Text {
+                             visible: typeof optionButton.modelData !== "object" || !!optionButton.modelData.label
+                             text: typeof optionButton.modelData === "object" ? (optionButton.modelData.label || "") : optionButton.modelData
+-                            color: root.currentIndex === optionButton.index ? Styling.srItem("overprimary") : Colors.overBackground
++                            color: root.currentIndex === optionButton.index ? Styling.srItem(LiquidGlass.active ? "primary" : "overprimary") : Colors.overBackground
+                             font.family: Config.theme.font
+                             font.pixelSize: 14
+                             font.weight: root.currentIndex === optionButton.index ? Font.DemiBold : Font.Normal
+diff --git a/modules/components/StyledRect.qml b/modules/components/StyledRect.qml
+index 38787ae..47fd87c 100644
+--- a/modules/components/StyledRect.qml
++++ b/modules/components/StyledRect.qml
+@@ -3,6 +3,7 @@ import QtQuick
+ import Quickshell.Widgets
+ import qs.config
+ import qs.modules.theme
++import qs.modules.liquidglass
+ 
+ ClippingRectangle {
+     id: root
+@@ -15,6 +16,7 @@ ClippingRectangle {
+ 
+     property string gradientOrientation: "vertical"
+     property bool enableShadow: false
++    property real shadowOpacityOverride: -1
+     property bool enableBorder: true
+     property bool animateRadius: true
+     property real backgroundOpacity: -1  // -1 means use config value
+@@ -48,10 +50,16 @@ ClippingRectangle {
+     readonly property color solidColor: Config.resolveColor(variantConfig.color)
+     readonly property bool hasSolidColor: variantConfig.color !== undefined && variantConfig.color !== ""
+ 
+-    readonly property color itemColor: Config.resolveColor(variantConfig.itemColor)
++    readonly property color itemColor: glassMaterialEnabled
++        ? LiquidGlass.itemFor(variant, Config.resolveColor(variantConfig.itemColor))
++        : Config.resolveColor(variantConfig.itemColor)
+     property color item: itemColor
+ 
+     readonly property real rectOpacity: backgroundOpacity >= 0 ? backgroundOpacity : variantConfig.opacity
++    // Explicit zero opacity is used by masks and hidden containers. Preserve it.
++    readonly property bool glassMaterialEnabled: LiquidGlass.supports(variant) && rectOpacity > 0
++    readonly property real glassOpacity: rectOpacity <= 0 ? 0
++        : backgroundOpacity >= 0 ? backgroundOpacity : LiquidGlass.opacityFor(variant)
+ 
+     // Check if gradient is actually a single color (optimization: treat as solid)
+     readonly property bool isSingleColorGradient: gradientStops && gradientStops.length === 1
+@@ -96,6 +104,10 @@ ClippingRectangle {
+     // Color priority: single-color gradient > explicit solid color > transparent (for real gradients)
+     // Apply rectOpacity via alpha channel to avoid affecting children
+     color: {
++        if (glassMaterialEnabled)
++            // Always draw the body using Qt's native rounded rectangle. The
++            // optional rim shader must never control the surface's existence.
++            return LiquidGlass.fillFor(variant, glassOpacity);
+         if (isSingleColorGradient && (gradientType === "linear" || gradientType === "radial")) {
+             return applyOpacity(singleGradientColor, rectOpacity);
+         }
+@@ -115,7 +127,7 @@ ClippingRectangle {
+     // Linear gradient - procedural (no texture)
+     Loader {
+         anchors.fill: parent
+-        active: root.gradientType === "linear" && root.needsGradientShader
++        active: !root.glassMaterialEnabled && root.gradientType === "linear" && root.needsGradientShader
+ 
+         sourceComponent: ShaderEffect {
+             opacity: root.rectOpacity
+@@ -145,7 +157,7 @@ ClippingRectangle {
+     // Radial gradient - procedural (no texture)
+     Loader {
+         anchors.fill: parent
+-        active: root.gradientType === "radial" && root.needsGradientShader
++        active: !root.glassMaterialEnabled && root.gradientType === "radial" && root.needsGradientShader
+ 
+         sourceComponent: ShaderEffect {
+             opacity: root.rectOpacity
+@@ -176,7 +188,7 @@ ClippingRectangle {
+     // Halftone gradient - no texture needed, purely procedural
+     Loader {
+         anchors.fill: parent
+-        active: root.gradientType === "halftone"
++        active: !root.glassMaterialEnabled && root.gradientType === "halftone"
+ 
+         sourceComponent: ShaderEffect {
+             opacity: root.rectOpacity
+@@ -202,9 +214,30 @@ ClippingRectangle {
+         }
+     }
+ 
++    // A background sibling, never a layer effect on foreground text/icons.
++    Loader {
++        anchors.fill: parent
++        active: root.glassMaterialEnabled
++        sourceComponent: GlassMaterial {
++            variant: root.variant
++            showRim: root.enableBorder
++            corners: Qt.vector4d(
++                root.topLeftRadius < 0 ? root.radius : root.topLeftRadius,
++                root.topRightRadius < 0 ? root.radius : root.topRightRadius,
++                root.bottomLeftRadius < 0 ? root.radius : root.bottomLeftRadius,
++                root.bottomRightRadius < 0 ? root.radius : root.bottomRightRadius)
++        }
++    }
++
+     // Shadow effect
+-    layer.enabled: enableShadow
+-    layer.effect: Shadow {}
++    // One shell shadow is enough. Stacked child shadows can exceed the contour
++    // threshold and turn separate bar pills into a single glass blob.
++    layer.enabled: enableShadow && !glassMaterialEnabled
++    layer.effect: Shadow {
++        shadowOpacity: root.shadowOpacityOverride >= 0
++            ? root.shadowOpacityOverride : root.glassMaterialEnabled
++            ? LiquidGlass.shadowOpacity : Config.theme.shadowOpacity
++    }
+ 
+     // Border overlay to avoid ClippingRectangle artifacts
+     ClippingRectangle {
+@@ -217,6 +250,6 @@ ClippingRectangle {
+         color: "transparent"
+         border.color: Config.resolveColor(borderData[0])
+         border.width: borderData[1]
+-        visible: root.enableBorder
++        visible: root.enableBorder && !root.glassMaterialEnabled
+     }
+ }
+diff --git a/modules/components/ToggleButton.qml b/modules/components/ToggleButton.qml
+index e6bcbbf..6efa4be 100644
+--- a/modules/components/ToggleButton.qml
++++ b/modules/components/ToggleButton.qml
+@@ -6,6 +6,7 @@ import qs.modules.services
+ import qs.modules.theme
+ import qs.modules.globals
+ import qs.config
++import qs.modules.liquidglass
+ 
+ Button {
+     id: root
+@@ -32,7 +33,7 @@ Button {
+ 
+     background: StyledRect {
+         id: bg
+-        variant: "bg"
++        variant: LiquidGlass.active && (root.pressed || root.hovered) ? "focus" : "bg"
+         enableShadow: root.enableShadow && Config.showBackground
+ 
+         // Map start/end to corners based on vertical property
+@@ -44,7 +45,9 @@ Button {
+         Rectangle {
+             anchors.fill: parent
+             color: parent.item || "transparent"
+-            opacity: root.pressed ? 0.5 : (root.hovered ? 0.25 : 0)
++            opacity: LiquidGlass.active
++                ? (root.pressed ? 0.07 : (root.hovered ? 0.035 : 0))
++                : (root.pressed ? 0.5 : (root.hovered ? 0.25 : 0))
+             radius: parent.radius ?? 0
+ 
+             Behavior on opacity {
+@@ -65,7 +68,7 @@ Button {
+             textFormat: Text.RichText
+             font.family: Icons.font
+             font.pixelSize: 18
+-            color: root.pressed ? Colors.background : (Styling.srItem("overprimary") || Colors.foreground)
++            color: root.pressed ? (LiquidGlass.active ? Colors.primary : Colors.background) : (Styling.srItem("overprimary") || Colors.foreground)
+             horizontalAlignment: Text.AlignHCenter
+             verticalAlignment: Text.AlignVCenter
+         }
+diff --git a/modules/notch/Notch.qml b/modules/notch/Notch.qml
+index 28e30cf..a8e8e1c 100644
+--- a/modules/notch/Notch.qml
++++ b/modules/notch/Notch.qml
+@@ -1,4 +1,5 @@
+ import QtQuick
++import qs.modules.liquidglass
+ import QtQuick.Controls
+ import QtQuick.Effects
+ import qs.modules.globals
+@@ -88,6 +89,7 @@ Item {
+     StyledRect {
+         id: notchFullBackground
+         variant: "bg"
++        backgroundOpacity: LiquidGlass.panelOpacity
+         visible: Config.notchTheme === "default"
+         anchors.centerIn: parent
+         width: parent.implicitWidth
+@@ -241,6 +243,7 @@ Item {
+         StyledRect {
+             id: notchIslandBg
+             variant: "bg"
++            backgroundOpacity: LiquidGlass.panelOpacity
+             visible: Config.notchTheme === "island"
+             anchors.fill: parent
+             layer.enabled: false
+diff --git a/modules/notch/NotchContent.qml b/modules/notch/NotchContent.qml
+index b9092cf..a8e2db2 100644
+--- a/modules/notch/NotchContent.qml
++++ b/modules/notch/NotchContent.qml
+@@ -13,6 +13,7 @@ import qs.modules.components
+ import qs.modules.widgets.launcher
+ import qs.modules.bar.workspaces
+ import qs.config
++import qs.modules.liquidglass
+ import "./NotchNotificationView.qml"
+ 
+ Item {
+@@ -313,6 +314,7 @@ Item {
+         StyledRect {
+             id: notificationPopupContainer
+             variant: "bg"
++            backgroundOpacity: LiquidGlass.popupOpacity
+             anchors.top: root.notchPosition === "top" ? notchAnimationContainer.bottom : undefined
+             anchors.bottom: root.notchPosition === "bottom" ? notchAnimationContainer.top : undefined
+             anchors.horizontalCenter: parent.horizontalCenter
+@@ -354,7 +356,7 @@ Item {
+             }
+ 
+             layer.enabled: true
+-            layer.effect: Shadow {}
++            layer.effect: Shadow { shadowOpacity: LiquidGlass.shadowOpacity }
+ 
+             property bool popupHovered: false
+ 
+diff --git a/modules/services/PresetsService.qml b/modules/services/PresetsService.qml
+index d222e1c..c604a41 100644
+--- a/modules/services/PresetsService.qml
++++ b/modules/services/PresetsService.qml
+@@ -16,6 +16,13 @@ Singleton {
+     property string currentPreset: ""
+     property string activePreset: ""
+ 
++    // Metadata belongs to the preset directory, so rename/update preserves the
++    // opt-in. An official, missing or unmarked preset always keeps native styling.
++    readonly property bool liquidGlassActive: {
++        const preset = presets.find(p => p.name === activePreset)
++        return !!preset && !preset.isOfficial && preset.liquidGlass === true
++    }
++
+     // Config directory paths
+     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/ambxst"
+     readonly property string presetsDir: configDir + "/presets"
+@@ -199,6 +206,7 @@ Singleton {
+                                 name: presetName,
+                                 path: presetPath,
+                                 isOfficial: isOfficial,
++                                liquidGlass: false,
+                                 configFiles: [],
+                                 author: "Unknown",
+                                 authorUrl: ""
+@@ -232,6 +240,7 @@ Singleton {
+                      if (presetsMap[key]) {
+                          try {
+                              const info = JSON.parse(metadataMap[key]);
++                             presetsMap[key].liquidGlass = info.liquidGlass === true;
+                              if (info.author) presetsMap[key].author = info.author;
+                              if (info.authorUrl) presetsMap[key].authorUrl = info.authorUrl;
+                          } catch (e) {
+@@ -362,7 +371,7 @@ Singleton {
+                 console.log("Preset saved successfully:", root.pendingPresetName)
+                 Notifications.notifyInternal({summary: "Preset Saved", body: `Preset "${root.pendingPresetName}" saved successfully.`, appName: "Presets"})
+                 // Trigger scan
+-                root.scanProcess.running = true
++                scanProcess.running = true
+             } else {
+                 console.warn("Failed to save preset:", root.pendingPresetName)
+                 Notifications.notifyInternal({summary: "Error", body: `Failed to save preset "${root.pendingPresetName}".`, appName: "Presets", urgency: "critical"})
+@@ -387,7 +396,7 @@ Singleton {
+                     updateActivePresetFileProcess.command = ["sh", "-c", `echo "${root.pendingRename.newName}" > "${activePresetFile}"`]
+                     updateActivePresetFileProcess.running = true
+                 }
+-                root.scanProcess.running = true
++                scanProcess.running = true
+             } else {
+                 console.warn("Failed to rename preset")
+                 Notifications.notifyInternal({summary: "Error", body: "Failed to rename preset.", appName: "Presets", urgency: "critical"})
+@@ -405,7 +414,7 @@ Singleton {
+             if (exitCode === 0) {
+                 console.log("Preset updated successfully:", root.pendingUpdateName)
+                 Notifications.notifyInternal({summary: "Preset Updated", body: `Preset "${root.pendingUpdateName}" updated successfully.`, appName: "Presets"})
+-                root.scanProcess.running = true
++                scanProcess.running = true
+             } else {
+                 console.warn("Failed to update preset:", root.pendingUpdateName)
+                 Notifications.notifyInternal({summary: "Error", body: `Failed to update preset "${root.pendingUpdateName}".`, appName: "Presets", urgency: "critical"})
+@@ -427,7 +436,7 @@ Singleton {
+                 if (root.activePreset === root.pendingDeleteName) {
+                     root.activePreset = ""
+                 }
+-                root.scanProcess.running = true
++                scanProcess.running = true
+             } else {
+                 console.warn("Failed to delete preset:", root.pendingDeleteName)
+                 Notifications.notifyInternal({summary: "Error", body: `Failed to delete preset "${root.pendingDeleteName}".`, appName: "Presets", urgency: "critical"})
+@@ -496,7 +505,7 @@ Singleton {
+             onFileChanged: {
+                 console.log("Preset modified (content change):", modelData.name)
+                 // Use a debouncer or simple timer to avoid spamming scans if multiple files change
+-                root.scanProcess.running = true
++                scanProcess.running = true
+             }
+         }
+     }
+diff --git a/modules/shell/UnifiedShellPanel.qml b/modules/shell/UnifiedShellPanel.qml
+index 786c98e..a292af1 100644
+--- a/modules/shell/UnifiedShellPanel.qml
++++ b/modules/shell/UnifiedShellPanel.qml
+@@ -12,6 +12,7 @@ import qs.modules.globals
+ import qs.modules.components
+ import qs.config
+ import qs.modules.sidebar
++import qs.modules.liquidglass
+ 
+ PanelWindow {
+     id: unifiedPanel
+@@ -28,13 +29,20 @@ PanelWindow {
+ 
+     color: "transparent"
+ 
+-    // Dynamic keyboard focus: Exclusive when a notch module is open (so text fields work),
+-    // None otherwise (so compositor receives normal input).
++    readonly property bool glassMode: LiquidGlass.active
++    property bool panelInitialized: false
++    onGlassModeChanged: {
++        if (panelInitialized)
++            Qt.callLater(function() {
++                Visibilities.registerNotchPanel(screen.name, glassMode ? glassNotchPanel : unifiedPanel);
++            });
++    }
++
++    // Glass uses a separate surface; other presets keep the original hierarchy.
+     WlrLayershell.keyboardFocus: {
+-        if (notchContent.screenNotchOpen) {
++        if (!glassMode && notchContent.screenNotchOpen)
+             return WlrKeyboardFocus.Exclusive;
+-        }
+-        if (assistantSidebar.active && assistantSidebar.wantsFocus) {
++        if (!notchContent.screenNotchOpen && assistantSidebar.active && assistantSidebar.wantsFocus) {
+             return WlrKeyboardFocus.Exclusive;
+         }
+         return WlrKeyboardFocus.None;
+@@ -103,11 +111,12 @@ PanelWindow {
+ 
+     Component.onCompleted: {
+         Visibilities.registerBarPanel(screen.name, unifiedPanel);
+-        Visibilities.registerNotchPanel(screen.name, unifiedPanel);
++        Visibilities.registerNotchPanel(screen.name, glassMode ? glassNotchPanel : unifiedPanel);
+         Visibilities.registerDockPanel(screen.name, dockContent);
+         Visibilities.registerBar(screen.name, barContent);
+         Visibilities.registerNotch(screen.name, notchContent.notchContainerRef);
+         Visibilities.registerDock(screen.name, dockContent);
++        panelInitialized = true;
+     }
+ 
+     Component.onDestruction: {
+@@ -127,7 +136,7 @@ PanelWindow {
+ 
+     // Mask Region Logic
+     // When a module or popup is open, expand to full-screen to capture click-outside.
+-    // Otherwise, restrict input to Bar, Notch, and Dock hitboxes only.
++    // The glass notch has its own mask; ordinary presets use the original one.
+     mask: Region {
+         // Full-screen capture when any module/popup is open
+         item: unifiedPanel.needsFullScreenInput ? fullScreenMask : null
+@@ -136,7 +145,7 @@ PanelWindow {
+                 item: barContent.visible ? barContent.barHitbox : null
+             },
+             Region {
+-                item: notchContent.notchHitbox
++                item: unifiedPanel.glassMode ? null : notchContent.notchHitbox
+             },
+             Region {
+                 // Only include the dock hitbox if the dock is actually enabled and visible on this screen.
+@@ -151,7 +160,7 @@ PanelWindow {
+     // Focus Grab for Notch — registers with FocusGrabManager for click-outside coordination
+     FocusGrab {
+         id: focusGrab
+-        windows: [unifiedPanel]
++        windows: unifiedPanel.glassMode ? [unifiedPanel, glassNotchPanel] : [unifiedPanel]
+         active: notchContent.screenNotchOpen
+ 
+         onCleared: {
+@@ -188,7 +197,7 @@ PanelWindow {
+         anchors.fill: parent
+ 
+         layer.enabled: true
+-        layer.effect: Shadow {}
++        layer.effect: Shadow { shadowOpacity: LiquidGlass.shadowOpacity }
+ 
+         ScreenFrameContent {
+             id: frameContent
+@@ -215,8 +224,11 @@ PanelWindow {
+             visible: unifiedPanel.dockEnabled
+         }
+ 
++        // Reuse the same item when changing presets: keep its state and restore
++        // native stacking/focus without recreating dashboard services.
+         NotchContent {
+             id: notchContent
++            parent: unifiedPanel.glassMode ? glassNotchContent : visualContent
+             unifiedEffectActive: unifiedPanel.unifiedEffectActive
+             anchors.fill: parent
+             screen: unifiedPanel.targetScreen
+@@ -276,4 +288,40 @@ PanelWindow {
+             }
+         }
+     }
++
++    // Both surfaces cover the same monitor, preserving the notch's existing
++    // layout, hitbox, reveal animations, and screen-local visibility state.
++    // Map AFTER the base overlay so the compositor samples the bar underneath.
++    PanelWindow {
++        id: glassNotchPanel
++        screen: unifiedPanel.targetScreen
++        visible: unifiedPanel.glassMode && unifiedPanel.backingWindowVisible
++        color: "transparent"
++        exclusionMode: ExclusionMode.Ignore
++        anchors { top: true; bottom: true; left: true; right: true }
++
++        WlrLayershell.namespace: "ambxst:liquidglass:notch"
++        WlrLayershell.layer: WlrLayer.Overlay
++        WlrLayershell.keyboardFocus: unifiedPanel.glassMode && notchContent.screenNotchOpen
++            ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
++
++        readonly property alias notchHoverActive: notchContent.hoverActive
++        readonly property alias hoverActive: notchContent.hoverActive
++        readonly property alias screenNotchOpen: notchContent.screenNotchOpen
++        readonly property alias notchOpen: notchContent.screenNotchOpen
++        readonly property alias reveal: notchContent.reveal
++        readonly property alias notchReveal: notchContent.reveal
++        readonly property alias notchPosition: notchContent.notchPosition
++
++        // Never capture the whole monitor here: the original surface below
++        // handles outside clicks and keeps uncovered bar/dock buttons usable.
++        mask: Region { item: unifiedPanel.glassMode ? notchContent.notchHitbox : null }
++
++        Item {
++            id: glassNotchContent
++            anchors.fill: parent
++            layer.enabled: true
++            layer.effect: Shadow { shadowOpacity: LiquidGlass.shadowOpacity }
++        }
++    }
+ }
+diff --git a/modules/theme/Styling.qml b/modules/theme/Styling.qml
+index 0a768f9..2befdf4 100644
+--- a/modules/theme/Styling.qml
++++ b/modules/theme/Styling.qml
+@@ -1,6 +1,7 @@
+ pragma Singleton
+ import QtQuick
+ import qs.config
++import qs.modules.liquidglass
+ 
+ QtObject {
+     readonly property string defaultFont: Config.defaultFont
+@@ -83,6 +84,6 @@ QtObject {
+     }
+ 
+     function srItem(variant) {
+-        return Config.resolveColor(getStyledRectConfig(variant).itemColor);
++        return LiquidGlass.itemFor(variant, Config.resolveColor(getStyledRectConfig(variant).itemColor));
+     }
+ }
+diff --git a/modules/widgets/dashboard/Dashboard.qml b/modules/widgets/dashboard/Dashboard.qml
+index 6b60935..ffb6637 100644
+--- a/modules/widgets/dashboard/Dashboard.qml
++++ b/modules/widgets/dashboard/Dashboard.qml
+@@ -12,6 +12,7 @@ import qs.modules.widgets.dashboard.controls
+ import qs.modules.widgets.dashboard.wallpapers
+ import qs.modules.widgets.dashboard.metrics
+ import qs.config
++import qs.modules.liquidglass
+ 
+ NotchAnimationBehavior {
+     id: root
+@@ -192,7 +193,7 @@ NotchAnimationBehavior {
+                 id: tabHighlight
+                 variant: "primary"
+                 width: parent.width
+-                radius: Styling.radius(4)
++                radius: LiquidGlass.active ? (Config.roundness > 0 ? Math.min(width, height) / 2 : 0) : Styling.radius(4)
+                 z: 0
+ 
+                 property real idx1: root.state.currentTab
+diff --git a/shell.qml b/shell.qml
+index 16826c1..96aa6a0 100644
+--- a/shell.qml
++++ b/shell.qml
+@@ -25,6 +25,7 @@ import qs.modules.globals
+ import qs.modules.shell
+ import qs.config
+ import qs.modules.shell.osd
++import qs.modules.liquidglass
+ import "modules/tools"
+ 
+ ShellRoot {
+@@ -301,6 +302,7 @@ ShellRoot {
+                 // command needs the list available at boot, so kick it off
+                 // here too.
+                 PresetsService.initialize();
++                LiquidGlass.initialize();
+             });
+         }
+     }

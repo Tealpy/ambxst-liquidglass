@@ -1,0 +1,64 @@
+{
+  "manifestVersion": 1,
+  "id": "local.tealpy.liquidglass",
+  "name": "Liquid Glass",
+  "version": "0.4.0",
+  "description": "Линза с профилем Telegram: сильное преломление у кромки и спокойный центр; отдельная сборка HyprGlass.",
+  "license": "AGPL-3.0-only",
+  "author": "ChatGPT — подготовлено для Tealpy",
+  "localization": {
+    "mode": "single",
+    "defaultLanguage": "ru"
+  },
+  "compatibility": {
+    "api": 1,
+    "ambxst": ">=1.4.1 <1.4.2",
+    "testedBaseCommits": [
+      "730f0f7bce1cc11740ac98ff3141f14bbc968fb2"
+    ]
+  },
+  "dependencies": [],
+  "conflicts": [],
+  "commands": [
+    "hyprctl"
+  ],
+  "permissions": [
+    "Изменяет QML панелей, меню и их областей ввода.",
+    "Запускает hyprctl eval для числовых параметров HyprGlass.",
+    "Читает сохранённые параметры своего мода через ModsService."
+  ],
+  "settings": {
+    "schema": "settings.json"
+  },
+  "operations": [
+    {
+      "type": "overlay",
+      "source": "payload/modules/liquidglass/Material.js",
+      "target": "modules/liquidglass/Material.js"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/modules/liquidglass/LiquidGlass.qml",
+      "target": "modules/liquidglass/LiquidGlass.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/modules/liquidglass/GlassMaterial.qml",
+      "target": "modules/liquidglass/GlassMaterial.qml"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/modules/liquidglass/glass_material.frag",
+      "target": "modules/liquidglass/glass_material.frag"
+    },
+    {
+      "type": "overlay",
+      "source": "payload/modules/liquidglass/glass_material.frag.qsb",
+      "target": "modules/liquidglass/glass_material.frag.qsb"
+    },
+    {
+      "type": "patch",
+      "source": "patches/liquidglass.patch"
+    }
+  ]
+}

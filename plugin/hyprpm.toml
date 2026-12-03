@@ -1,0 +1,13 @@
+[repository]
+name = "hyprglass-tealpy"
+authors = ["Hyprnux", "Tealpy local extension"]
+description = "HyprGlass 1.2.0 with Telegram-profile optics for Ambxst"
+
+# Local immutable source supplied with Ambxst Liquid Glass.
+# No upstream pins: a pin would discard the extension before the build.
+[hyprglass-telegram]
+description = "Telegram-profile lens; replaces the active upstream HyprGlass instance"
+authors = ["Hyprnux", "Tealpy local extension"]
+version = "1.2.0-tealpy.0.4.0"
+output = "hyprglass.so"
+build = ["make -j2 HYPRGLASS_VERSION=1.2.0-tealpy.0.4.0"]
